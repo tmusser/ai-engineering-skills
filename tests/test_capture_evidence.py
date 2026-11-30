@@ -107,7 +107,8 @@ class CommandCaptureTests(unittest.TestCase):
 
     def test_invalid_options_do_not_launch_command(self):
         command = (sys.executable, "-c", "from pathlib import Path; Path('sentinel').touch()")
-        for options in ((), ("--criterion", "AC-0"), ("--check", "_TBD_")):
+        for options in ((), ("--criterion", "AC-0"), ("--check", "_TBD_"),
+                        ("--check", "glob", "--verify", "*")):
             with self.subTest(options=options):
                 result = self.capture(*options, "--", *command)
                 self.assertEqual(result.returncode, 2)
