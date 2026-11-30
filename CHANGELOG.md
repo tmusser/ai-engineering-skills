@@ -4,6 +4,8 @@
 
 ## [Unreleased]
 
+## [v0.9.0] - Pending release
+
 ### Fixed
 
 - Made the install wrapper independent of the caller's working directory, accepted equals-form value flags, and rejected missing values and multiple target flags.
