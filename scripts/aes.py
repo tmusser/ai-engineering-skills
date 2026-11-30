@@ -77,6 +77,11 @@ COMMANDS = {
             ROOT / "scripts" / "verify_gate.py",
         ),
         Command(
+            "capture",
+            "Execute one explicit command and emit structured verification evidence.",
+            ROOT / "scripts" / "capture_evidence.py",
+        ),
+        Command(
             "evidence",
             "Render workflow artifacts into PR-ready evidence.",
             ROOT / "scripts" / "render_pr_evidence.py",
