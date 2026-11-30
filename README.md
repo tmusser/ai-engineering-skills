@@ -74,7 +74,9 @@ record, and a `HANDOFF.md` when continuation state is actually needed.
 ## Use in GitHub Actions
 
 Publish workflow state and PR evidence without copying the AES reporting scripts
-into the consuming repository:
+into the consuming repository. Use the version below after v0.9.0 is published;
+until then, use the existing immutable commit
+`0d955d169c4c311a7b25d08977fa15e433beceae` instead:
 
 ```yaml
 - name: Check out repository
@@ -84,8 +86,8 @@ into the consuming repository:
 
 - name: Publish AI Engineering Skills evidence
   if: always()
-  # Pin a release tag or full commit SHA; this commit includes the reusable Action.
-  uses: tmusser/ai-engineering-skills@0d955d169c4c311a7b25d08977fa15e433beceae
+  # Pin the release tag or its full commit SHA.
+  uses: tmusser/ai-engineering-skills@v0.9.0
   with:
     base: ${{ github.event.pull_request.base.sha }}
 ```
