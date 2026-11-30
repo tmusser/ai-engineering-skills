@@ -12,6 +12,8 @@ or enforcement policy.
 
 The consuming workflow must check out its repository before invoking the Action.
 Use full history when `base` should drive deterministic diff-aware checks.
+The examples below apply once v0.9.0 is published. Until then, substitute
+`0d955d169c4c311a7b25d08977fa15e433beceae` for the version tag.
 
 ```yaml
 permissions:
@@ -27,14 +29,13 @@ steps:
 
   - name: Publish AI Engineering Skills evidence
     if: always()
-    uses: tmusser/ai-engineering-skills@main
+    uses: tmusser/ai-engineering-skills@v0.9.0
     with:
       base: ${{ github.event.pull_request.base.sha }}
 ```
 
-While the Action is unreleased, `@main` is the simplest way to try it. After a
-release contains `action.yml`, pin the Action to the release tag or commit policy
-used by your repository.
+Pin to the published release tag or its full commit SHA, according to your
+repository's dependency policy. A full commit SHA is immutable.
 
 The Action requires a runner with Bash plus Python 3 available. It uses
 `GITHUB_WORKSPACE` as the repository being inspected and GitHub's
@@ -52,7 +53,7 @@ Example without continuation details:
 ```yaml
 - name: Publish AI Engineering Skills evidence
   if: always()
-  uses: tmusser/ai-engineering-skills@main
+  uses: tmusser/ai-engineering-skills@v0.9.0
   with:
     base: ${{ github.event.pull_request.base.sha }}
     no-handoff: "true"
@@ -92,7 +93,7 @@ steps, for example:
 
 - name: Publish AI Engineering Skills evidence
   if: always()
-  uses: tmusser/ai-engineering-skills@main
+  uses: tmusser/ai-engineering-skills@v0.9.0
   with:
     base: ${{ github.event.pull_request.base.sha }}
 ```
