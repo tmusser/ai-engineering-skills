@@ -11,6 +11,8 @@
 
 ### Added
 
+- Added optional `aes capture` for direct command execution, output hashing, elapsed time and pre/post Git workspace evidence, emitting existing schema-v1 verification records without modifying workflow artifacts.
+
 - Added optional `aes data freeze|check|diff` for preserved input bytes, calculation context, provenance stamps and bounded snapshot diffs.
 
 - Added optional reviewed file-purpose navigation ledger (`aes files propose|query|check`) with curated use-when hints, bounded path-only lookup, per-source hashes, stale-entry review, and resume guidance; complements rather than replaces the Markdown section index.
