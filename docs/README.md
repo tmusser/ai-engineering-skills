@@ -32,6 +32,7 @@ make it a required workflow stage.
 | Keep consequential decisions traceable across sessions | [Decision ledger](decision-ledger.md) |
 | Prove an intended behavior changed from a recorded baseline | [Baseline → Change → Proof](change-proof.md) |
 | Prove a targeted test can detect its protected behavior | [Test sensitivity](test-sensitivity.md) |
+| Capture evidence directly from command execution | [Command evidence capture](command-evidence-capture.md) |
 | Prepare evidence for review | [PR evidence summary](pr-evidence-summary.md) |
 | Understand why a gate requires review | [REVIEW_REQUIRED taxonomy](review-required-taxonomy.md) |
 | Publish existing evidence in CI | [GitHub Action](github-action.md) · [Step Summary](github-step-summary.md) |
