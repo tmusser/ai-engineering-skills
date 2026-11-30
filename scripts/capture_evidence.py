@@ -73,6 +73,10 @@ def main(argv: list[str] | None = None) -> int:
     try:
         root = resolve_root(None)
         verify_path = normalize_verify_path(options.verify, root)
+        # The existing freshness helper uses a Git pathspec exclusion. Do not
+        # allow a glob to broaden that exclusion beyond one evidence artifact.
+        if any(char in verify_path for char in "*?[]") or verify_path.startswith(":"):
+            raise ValueError("verification path must not contain Git pathspec syntax")
         before_commit, before_hash = snapshot(root, verify_path)
     except (GitError, ValueError, OSError):
         print("error: unable to establish pre-command Git workspace evidence", file=sys.stderr)
