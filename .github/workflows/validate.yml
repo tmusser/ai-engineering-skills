@@ -78,6 +78,14 @@ jobs:
           HOME="$tmp_home" python scripts/install_codex.py --target user --dry-run
           test ! -e "$tmp_home/.agents/skills"
 
+      - name: Smoke test upgrade from v0.8.0
+        run: |
+          git fetch --no-tags origin refs/tags/v0.8.0:refs/tags/v0.8.0
+          baseline="$(mktemp -d)"
+          trap 'git worktree remove "$baseline" || true' EXIT
+          git worktree add --detach "$baseline" v0.8.0
+          python tests/release_upgrade_smoke.py --baseline "$baseline"
+
       - name: Set up Node.js
         uses: actions/setup-node@v4
         with:
