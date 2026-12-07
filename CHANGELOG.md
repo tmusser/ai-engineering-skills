@@ -4,6 +4,10 @@
 
 ## [Unreleased]
 
+### Added
+
+- Added opt-in preview-first `aes import-evidence` for freshness-checked captured command evidence, with explicit atomic append and duplicate-ID rejection; existing verification status, freshness stamps and schema remain unchanged.
+
 ## [v0.9.0] - Pending release
 
 ### Fixed
