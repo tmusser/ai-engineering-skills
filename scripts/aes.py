@@ -82,6 +82,11 @@ COMMANDS = {
             ROOT / "scripts" / "capture_evidence.py",
         ),
         Command(
+            "import-evidence",
+            "Preview or apply a freshness-checked captured evidence merge.",
+            ROOT / "scripts" / "import_evidence.py",
+        ),
+        Command(
             "evidence",
             "Render workflow artifacts into PR-ready evidence.",
             ROOT / "scripts" / "render_pr_evidence.py",

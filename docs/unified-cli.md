@@ -25,6 +25,7 @@ Available commands:
 | `drift` | `scripts/check_skill_install.py` | Check installed Claude/Codex skills against their install snapshot and this repo. |
 | `verify` | `scripts/verify_gate.py` | Run the deterministic verification gate. |
 | `capture` | `scripts/capture_evidence.py` | Execute one explicit command and emit schema-v1 evidence. |
+| `import-evidence` | `scripts/import_evidence.py` | Preview or append fresh captured evidence to VERIFY.md. |
 | `evidence` | `scripts/render_pr_evidence.py` | Render workflow artifacts and optional AC-ID evidence coverage into PR-ready Markdown. |
 | `summary` | `scripts/render_github_step_summary.py` | Publish workflow doctor and PR evidence output to GitHub Step Summary. |
 | `context` | `scripts/context_pack.py` | Generate an integrity-aware context packet. |
@@ -51,6 +52,7 @@ python scripts/aes.py sensitivity --help
 python scripts/aes.py drift --help
 python scripts/aes.py verify --help
 python scripts/aes.py capture --help
+python scripts/aes.py import-evidence --help
 python scripts/aes.py evidence --help
 python scripts/aes.py summary --help
 python scripts/aes.py context --help
@@ -133,6 +135,12 @@ Capture command evidence (see [command evidence capture](command-evidence-captur
 
 ```bash
 python scripts/aes.py capture --criterion AC-2 -- python -m unittest tests.test_export
+```
+
+Preview an evidence import (see [command evidence capture](command-evidence-capture.md)):
+
+```bash
+python scripts/aes.py import-evidence /tmp/export-check.json
 ```
 
 Render a review summary:
