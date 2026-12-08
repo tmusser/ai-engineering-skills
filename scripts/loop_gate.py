@@ -4,11 +4,54 @@
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
+import re
+import sys
 from pathlib import Path
 
 
 OUTCOMES = {"improved", "unchanged", "regressed", "error", "interrupted", "accepted"}
+
+
+def reservation_digest(record: dict, index: int, attempt: dict) -> str:
+    """Bind a reservation to its contract, earlier attempts and initial state."""
+    metadata = attempt["aes_reservation"]
+    payload = {
+        "contract": {k: v for k, v in record.items() if k not in {"attempts", "review_required"}},
+        "prefix": record["attempts"][:index],
+        "number": attempt["number"],
+        "hypothesis": attempt["hypothesis"],
+        "token": metadata["token"],
+        "started_state": metadata["started_state"],
+    }
+    encoded = json.dumps(payload, sort_keys=True, ensure_ascii=True, allow_nan=False).encode()
+    return hashlib.sha256(encoded).hexdigest()
+
+
+def reservation_error(record: dict, index: int, attempt: dict) -> str | None:
+    if "aes_reservation" not in attempt:
+        return None
+    metadata = attempt["aes_reservation"]
+    if (
+        not isinstance(metadata, dict)
+        or set(metadata) != {"token", "started_state", "prefix_sha256", "finished"}
+        or not isinstance(metadata["token"], str)
+        or not re.fullmatch(r"[0-9a-f]{32}", metadata["token"])
+        or not isinstance(metadata["started_state"], str)
+        or not metadata["started_state"].strip()
+        or type(metadata["finished"]) is not bool
+        or metadata["finished"] != (attempt["outcome"] != "interrupted")
+    ):
+        return "Invalid attempt reservation metadata."
+    try:
+        if metadata["prefix_sha256"] != reservation_digest(record, index, attempt):
+            return "Reserved contract, history or starting state changed."
+    except (TypeError, ValueError, RecursionError):
+        return "Cannot validate attempt reservation."
+    if not metadata["finished"] and attempt["artifact_state"] != metadata["started_state"]:
+        return "Pending reservation starting state changed."
+    return None
 
 
 def evaluate(record: object) -> dict:
@@ -49,6 +92,11 @@ def evaluate(record: object) -> dict:
         if any(attempt.get(key) != record[key] for key in ("input_id", "evaluator_id")):
             return review(f"Attempt {number} uses stale inputs or a changed evaluator.")
 
+    for index, attempt in enumerate(attempts):
+        error = reservation_error(record, index, attempt)
+        if error:
+            return result("REVIEW_REQUIRED", "STOP", error, len(attempts))
+
     stalled = 0
     terminal = None
     for attempt in attempts:
@@ -72,7 +120,15 @@ def evaluate(record: object) -> dict:
 
 
 def main(argv: list[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(description=__doc__)
+    argv = list(sys.argv[1:] if argv is None else argv)
+    if argv and argv[0] in {"begin", "finish", "status"}:
+        sys.dont_write_bytecode = True
+        from loop_transactions import main as transaction_main
+        return transaction_main(argv)
+    parser = argparse.ArgumentParser(
+        description=__doc__,
+        epilog="Optional ledger operations: begin, finish, status (each accepts --help).",
+    )
     parser.add_argument("record", type=Path, help="JSON loop contract and ordered attempt ledger")
     args = parser.parse_args(argv)
     try:

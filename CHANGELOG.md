@@ -6,6 +6,8 @@
 
 ### Added
 
+- Added optional `aes loop begin|finish|status` operations for interruption-safe attempt reservations, token-bound reconciliation, and serialized atomic ledger updates while preserving the read-only gate.
+
 - Added opt-in preview-first `aes import-evidence` for freshness-checked captured command evidence, with explicit atomic append and duplicate-ID rejection; existing verification status, freshness stamps and schema remain unchanged.
 
 ## [v0.9.0] - Pending release

@@ -137,6 +137,83 @@ This read-only checker validates reported state. It does not run commands, verif
 log contents, hash the workspace, authenticate a ledger, enforce wall-time/cost
 ceilings, or detect deleted history and fabricated outcomes. The caller owns those
 checks and must record a started attempt as `interrupted` before executing it,
-then update that entry with its observed outcome. Use a single writer; this is not
-a concurrent scheduler. A loop `PASS` never substitutes for `verify_gate.py` or
-independent review of the original failing case and compatibility evidence.
+then update that entry with its observed outcome. The optional commands below
+can make those writes mechanically consistent. This is not a concurrent scheduler.
+A loop `PASS` never substitutes for `verify_gate.py` or independent review of the original failing case and compatibility evidence.
+
+## Optional durable attempt reservations
+
+Start from a reviewed schema-v1 ledger (copy the example to a task-specific
+location first). Keep the original read-only command for checking a ledger.
+Use the explicit write commands only when the caller is authorized to update
+that file and the retry contract is unchanged.
+
+```bash
+python scripts/aes.py loop status /tmp/export-loop.json
+python scripts/aes.py loop begin /tmp/export-loop.json \
+  --loop-id export-region-filter-1 --input-id fixture-revision-1 \
+  --evaluator-id export-tests-revision-1 --artifact-state candidate-1 \
+  --hypothesis "The empty-result path bypasses the CSV header"
+```
+
+Use the actual current input, evaluator and artifact identities, not guessed
+or copied stale values. A successful begin writes one new numbered attempt
+with outcome `interrupted` and a unique reservation token before the caller
+starts work. Both the legacy gate and status then report
+`REVIEW_REQUIRED / STOP` until the reservation is reconciled. The begin response
+has `written: true` and exit 0 to acknowledge the reservation, **not** a gate
+PASS or general execution authorization. Do not begin work if reservation
+failed or its result is uncertain; inspect the persisted state first.
+
+After the attempt completes, or after inspecting interrupted work and any
+external effects, supply the observed result and evidence. Substitute the
+token returned by begin or status; do not reuse a token for a different attempt.
+
+```bash
+python scripts/aes.py loop finish /tmp/export-loop.json \
+  --loop-id export-region-filter-1 --input-id fixture-revision-1 \
+  --evaluator-id export-tests-revision-1 --token TOKEN_FROM_STATUS \
+  --artifact-state candidate-2 --outcome improved \
+  --evidence "Original regression passes; compatibility check still fails"
+```
+
+Finish updates only that pending attempt; its original hypothesis, number,
+input/evaluator identities and initial artifact state survive. A finished
+attempt cannot be finished again. If the outcome remains uncertain, leave it
+pending rather than inventing an observed result. A legacy manually recorded
+interruption has no reservation token and must be reconciled manually.
+
+| Operation | Exit | Meaning |
+| --------- | ---- | ------- |
+| begin | 0 | Reservation persisted; inspect `written: true` and the token. |
+| begin | 1 or 2 | No reservation authorized by the recorded state; inspect the response. |
+| finish | 0, 1 or 2 | Reconciliation uses the resulting gate exit; inspect `written` to distinguish a stored result from refusal. |
+| status | 0, 1 or 2 | Read-only reporting with remaining total budget and pending token. |
+
+A successful finish can return 1 (exhausted or stalled) or 2 (unresolved
+review trigger); neither is a reason to retry. A status exit 0 still requires
+inspecting CONTINUE versus VERIFY. A pending attempt counts against the budget,
+including across process termination and fresh sessions.
+
+Reservations add optional `aes_reservation` metadata to schema-v1 attempts
+(token, initial state, prefix digest and finished flag). The digest detects
+changes to the contract, earlier attempts or the reserved starting identity;
+`review_required` is deliberately excluded so a human can set it during an
+attempt. Finish never clears it. Legacy records without metadata are unchanged.
+A revised contract needs a separate explicitly reviewed record preserving the old
+history; do not edit limits to rescue a reserved attempt.
+
+Writers use an exclusive sibling lock and atomic file replacement. Cooperating
+commands cannot reserve overlapping attempts against the same ledger. A process
+killed while writing may leave the lock (`.NAME.aes-loop.lock`) or a temporary
+file (`.aes-loop-*`). Do not automatically delete or steal a lock. Inspect
+the actual ledger and confirm no writer remains before manually removing an
+orphan lock; reconcile any pending reservation. Use one canonical ledger path.
+The legacy positional checker does not acquire the writer lock; use begin
+rather than a read-only decision alone to reserve work.
+
+This mechanism does not run repair commands, verify reported identities or
+outcomes against live files, authorize external actions, enforce cost/time
+budgets, protect against deliberate ledger rewriting or guarantee power-loss
+durability. Atomic replacement and the lock coordinate only cooperating writers.
+Inspect evidence and run independent completion verification as usual.
