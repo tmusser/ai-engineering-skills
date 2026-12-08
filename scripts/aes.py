@@ -43,7 +43,7 @@ COMMANDS = {
         ),
         Command(
             "loop",
-            "Check whether a recorded loop may attempt another iteration.",
+            "Check retry limits or explicitly reserve and reconcile an attempt.",
             ROOT / "scripts" / "loop_gate.py",
         ),
         Command(

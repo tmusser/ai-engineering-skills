@@ -17,7 +17,7 @@ Available commands:
 | `doctor` | `scripts/workflow_doctor.py` | Inspect current workflow state and print the safest next move. |
 | `spec` | `scripts/spec_gate.py` | Check whether `SPEC.md` is concrete enough to serve as an auditable contract. |
 | `scope` | `scripts/scope_gate.py` | Enforce `SCOPE.md` against the live Git diff. |
-| `loop` | `scripts/loop_gate.py` | Check recorded retry limits; distinguish CONTINUE, VERIFY, and STOP. |
+| `loop` | `scripts/loop_gate.py` | Check retry limits or explicitly reserve and reconcile an attempt. |
 | `lineage` | `scripts/check_contract_lineage.py` | Check optional contract identity across durable workflow artifacts. |
 | `consistency` | `scripts/check_artifact_consistency.py` | Check durable workflow artifacts for cross-artifact contradictions. |
 | `change-proof` | `scripts/change_proof.py` | Validate optional baseline-to-post-change proof evidence. |
@@ -45,6 +45,9 @@ python scripts/aes.py doctor --help
 python scripts/aes.py spec --help
 python scripts/aes.py scope --help
 python scripts/aes.py loop --help
+python scripts/aes.py loop begin --help
+python scripts/aes.py loop finish --help
+python scripts/aes.py loop status --help
 python scripts/aes.py lineage --help
 python scripts/aes.py consistency --help
 python scripts/aes.py change-proof --help
@@ -94,6 +97,14 @@ Check a repeated repair before another attempt (see [loop governance](loop-gover
 ```bash
 python scripts/aes.py loop examples/bounded-loop.json
 ```
+
+Inspect remaining budget and any pending reservation without writing:
+
+```bash
+python scripts/aes.py loop status examples/bounded-loop.json
+```
+
+See [loop governance](loop-governance.md#optional-durable-attempt-reservations) for explicit begin/finish operations.
 
 Check optional execution-contract lineage:
 
