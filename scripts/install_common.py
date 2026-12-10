@@ -189,6 +189,12 @@ def utc_timestamp() -> str:
 def repo_commit() -> str:
     """Return the source repository commit hash when git is available."""
     try:
+        top_level = subprocess.run(
+            ["git", "rev-parse", "--show-toplevel"],
+            cwd=ROOT, capture_output=True, text=True, check=True,
+        )
+        if Path(top_level.stdout.strip()).resolve() != ROOT.resolve():
+            return "unknown"
         result = subprocess.run(
             ["git", "rev-parse", "HEAD"],
             cwd=ROOT,
@@ -215,7 +221,7 @@ def normalized_hash(value: object) -> str | None:
 
 
 def hash_directory(directory: Path) -> str:
-    """Hash a directory tree, excluding the installed manifest file."""
+    """Hash a directory tree, excluding the installed manifest and generated Python caches."""
     digest = hashlib.sha256()
 
     if not directory.exists():
@@ -224,7 +230,10 @@ def hash_directory(directory: Path) -> str:
     files = sorted(
         path
         for path in directory.rglob("*")
-        if path.is_file() and path.name != VERSION_FILENAME
+        if path.is_file()
+        and path.name != VERSION_FILENAME
+        and "__pycache__" not in path.relative_to(directory).parts
+        and path.suffix != ".pyc"
     )
 
     for path in files:
@@ -325,7 +334,7 @@ def remove_path(path: Path) -> None:
 def copy_tree(source: Path, destination: Path) -> None:
     """Copy a directory tree to a destination that does not yet exist."""
     ensure_parent(destination)
-    shutil.copytree(source, destination)
+    shutil.copytree(source, destination, ignore=shutil.ignore_patterns("__pycache__", "*.pyc"))
 
 
 def backup_destination(

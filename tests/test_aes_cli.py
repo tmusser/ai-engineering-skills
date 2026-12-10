@@ -3,6 +3,7 @@ from __future__ import annotations
 import contextlib
 import importlib.util
 import io
+import os
 import subprocess
 import sys
 import unittest
@@ -125,6 +126,7 @@ class UnifiedCliTests(unittest.TestCase):
                 "mini-spec",
             ],
             cwd=AES.ROOT,
+            env={**os.environ, "AES_INSTALL_PYTHON": sys.executable},
         )
 
     def test_install_reports_missing_shell_without_running_child(self) -> None:

@@ -3,6 +3,7 @@
 
 from __future__ import annotations
 
+import os
 import shutil
 import subprocess
 import sys
@@ -142,6 +143,7 @@ def print_help() -> None:
     print("AI Engineering Skills unified CLI")
     print()
     print("Usage:")
+    print("  aes <command> [args...]")
     print("  python scripts/aes.py <command> [args...]")
     print()
     print("Commands:")
@@ -150,7 +152,7 @@ def print_help() -> None:
         print(f"  {name:<{width}}  {command.summary}")
     print()
     print("Arguments after <command> are passed unchanged to the existing tool.")
-    print("Run 'python scripts/aes.py <command> --help' for command-specific help.")
+    print("Run 'aes <command> --help' or use the checkout dispatcher for command-specific help.")
 
 
 def child_argv(
@@ -186,6 +188,7 @@ def run(command: Command, forwarded: Sequence[str]) -> int:
     kwargs: dict[str, object] = {}
     if command.root_cwd:
         kwargs["cwd"] = ROOT
+        kwargs["env"] = {**os.environ, "AES_INSTALL_PYTHON": sys.executable}
 
     try:
         return subprocess.call(argv, **kwargs)
@@ -206,7 +209,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     if command is None:
         print(f"error: unknown command: {name}", file=sys.stderr)
         print(
-            "Run 'python scripts/aes.py --help' for available commands.",
+            "Run 'aes --help' or 'python scripts/aes.py --help' for available commands.",
             file=sys.stderr,
         )
         return 2

@@ -1,0 +1,36 @@
+[build-system]
+requires = ["setuptools>=61", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "ai-engineering-skills"
+version = "0.9.0.dev0"
+description = "Deterministic workflow gates and tools for AI-assisted engineering"
+readme = "README.md"
+requires-python = ">=3.11"
+license = {file = "LICENSE"}
+dependencies = []
+
+[project.urls]
+Repository = "https://github.com/tmusser/ai-engineering-skills"
+
+[project.scripts]
+aes = "ai_engineering_skills.scripts.aes:main"
+
+[tool.setuptools]
+packages = ["ai_engineering_skills", "ai_engineering_skills.scripts"]
+package-dir = {ai_engineering_skills = "."}
+include-package-data = false
+
+[tool.setuptools.package-data]
+ai_engineering_skills = [
+    "install.sh",
+    "skills/*/SKILL.md",
+    "skills/*/scripts/*.py",
+    "templates/*.md",
+    "docs/*.md",
+    "docs/**/*.md",
+    "examples/*.md",
+    ".ai-context/routing.yml",
+    "*.md",
+]

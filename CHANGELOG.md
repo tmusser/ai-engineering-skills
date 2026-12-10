@@ -6,6 +6,8 @@
 
 ### Added
 
+- Added an optional installable `aes` console entry point with bundled tooling, no runtime Python dependencies, and clean-wheel install coverage; the existing checkout dispatcher and explicit skill installer remain supported.
+
 - Added optional dirty-worktree scope baselines to distinguish unchanged pre-existing edits from session changes, detect further edits to dirty paths, and fail closed on stale or ambiguous baselines.
 
 - Added optional `aes loop begin|finish|status` operations for interruption-safe attempt reservations, token-bound reconciliation, and serialized atomic ledger updates while preserving the read-only gate.
