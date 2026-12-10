@@ -6,6 +6,8 @@
 
 ### Added
 
+- Added optional dirty-worktree scope baselines to distinguish unchanged pre-existing edits from session changes, detect further edits to dirty paths, and fail closed on stale or ambiguous baselines.
+
 - Added optional `aes loop begin|finish|status` operations for interruption-safe attempt reservations, token-bound reconciliation, and serialized atomic ledger updates while preserving the read-only gate.
 
 - Added opt-in preview-first `aes import-evidence` for freshness-checked captured command evidence, with explicit atomic append and duplicate-ID rejection; existing verification status, freshness stamps and schema remain unchanged.
