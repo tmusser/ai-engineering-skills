@@ -40,6 +40,10 @@ EOF
 }
 
 resolve_python() {
+  if [ -n "${AES_INSTALL_PYTHON:-}" ]; then
+    printf '%s\n' "$AES_INSTALL_PYTHON"
+    return 0
+  fi
   if command -v python3 >/dev/null 2>&1; then
     printf '%s\n' "python3"
     return 0

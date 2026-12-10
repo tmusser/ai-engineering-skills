@@ -8,10 +8,13 @@ import json
 import shlex
 import sys
 from dataclasses import asdict, dataclass
+from importlib.metadata import PackageNotFoundError, distribution
 from pathlib import Path
 
 from install_common import (
     InstallerError,
+    PACKAGE_NAME,
+    ROOT,
     SKILLS_DIR,
     assess_skill_state,
     available_skill_names,
@@ -195,6 +198,12 @@ def build_repair_command(
 
     config = TARGETS[target]
     parts = ["python", "scripts/aes.py", "install"]
+    try:
+        package_root = distribution(PACKAGE_NAME).locate_file("ai_engineering_skills")
+        if Path(package_root).resolve() == ROOT.resolve():
+            parts = ["aes", "install"]
+    except PackageNotFoundError:
+        pass
     if location == "user":
         parts.append(str(config["user_flag"]))
     else:

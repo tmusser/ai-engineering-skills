@@ -418,8 +418,17 @@ python3 scripts/aes.py verify --help
 ```
 
 See the [CLI reference](docs/unified-cli.md) for commands, exit-code contracts,
-and working-directory behavior. Installing skills does not install the CLI on
-`PATH`.
+and working-directory behavior. For a standalone CLI, install it separately
+with Python 3.11+ and [pipx](https://pipx.pypa.io/):
+
+```bash
+pipx install git+https://github.com/tmusser/ai-engineering-skills.git
+aes doctor
+aes verify --base origin/main
+```
+
+Run the commands from your own project. Installing the CLI does not install
+agent skills; the existing skill installer remains a separate, explicit step.
 
 ## Further reading
 

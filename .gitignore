@@ -1,0 +1,4 @@
+# Local Python distribution build artifacts.
+/build/
+/dist/
+/*.egg-info/

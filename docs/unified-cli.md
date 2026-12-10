@@ -1,6 +1,6 @@
 # Unified CLI
 
-`python scripts/aes.py` provides one thin command surface for the repository's existing deterministic tools.
+`aes` (or `python scripts/aes.py` from a checkout) provides one thin command surface for the repository's existing deterministic tools.
 
 It is a dispatcher, not a workflow engine. It does not infer the right route, auto-chain commands, reinterpret statuses, or replace the child tools' own help and exit-code contracts.
 
@@ -210,15 +210,44 @@ Python-backed commands inherit the caller's working directory. This matters beca
 
 The `install` command runs `install.sh` from the AI Engineering Skills repository root because the existing shell wrapper resolves its installer scripts relative to that root.
 
-## Why no standalone `aes` executable yet?
+## Standalone CLI
 
-This first CLI surface stabilizes command semantics without adding packaging or installation machinery for the CLI itself. The supported invocation is:
+Install from Git with Python 3.11+ and pipx (or use pip in a dedicated virtual
+environment). No runtime Python dependencies are required.
 
 ```bash
-python scripts/aes.py ...
+pipx install git+https://github.com/tmusser/ai-engineering-skills.git
+cd /path/to/your/project
+aes doctor
+aes verify --base origin/main
 ```
 
-A future console entrypoint named `aes` can delegate to the same `main()` function after the interface proves stable. That packaging step should not change the command contracts above.
+For reproducibility, append `@<reviewed-tag-or-commit>` to the Git URL.
+The package is a development build, not a published PyPI release. Git must
+still be available for Git-backed gates, and the install command requires
+a POSIX shell.
+
+The `aes` entry point delegates to the same dispatcher as
+`python scripts/aes.py`. Arguments and existing exit statuses are unchanged.
+The checkout invocation continues to work without installing the package.
+
+The bundled skills and templates are inert until you explicitly install them:
+
+```bash
+aes install --codex-project "$(pwd)" --only mini-spec,verify-contract --dry-run
+aes install --codex-project "$(pwd)" --only mini-spec,verify-contract
+```
+
+Use absolute project paths with `aes install` because the existing wrapper
+runs from the tooling root. Wheel-installed skills record an unknown source
+Git commit rather than incorrectly attributing them to the consumer project;
+their content hashes still identify the installed files. Generated Python
+bytecode caches are not part of skill content or copied by the installer.
+Older manifests that included caches may require review before reinstalling.
+
+The context command retains its tooling-root default (bundled reference
+material when installed). To scan or refresh your own project's context,
+explicitly pass `aes context --root .` with the appropriate task/options.
 
 ## Boundaries
 
@@ -230,7 +259,7 @@ The dispatcher does **not**:
 - rewrite child arguments;
 - merge evidence from separate tools;
 - create a new workflow-state format;
-- install itself on `PATH`;
+- install agent skills as a side effect of installing the CLI;
 - make a tool safer merely because it is invoked through `aes.py`.
 
 The existing tools remain the sources of truth for their own semantics.
