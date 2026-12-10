@@ -5,11 +5,12 @@ from __future__ import annotations
 
 import argparse
 import fnmatch
+import hashlib
 import json
 import re
 import subprocess
 import sys
-from dataclasses import asdict, dataclass
+from dataclasses import asdict, dataclass, replace
 from pathlib import Path, PurePosixPath
 from typing import Iterable
 
@@ -113,6 +114,7 @@ class Result:
     changed_files: tuple[ChangedFile, ...]
     contract: ScopeContract | None
     exit_code_policy: str
+    baseline_comparison: dict | None = None
 
 
 def normalize(value: str) -> str:
@@ -378,7 +380,7 @@ def trigger_patterns(trigger: str) -> tuple[str, ...]:
     return ()
 
 
-def evaluate(root: Path, base: str, scope_path: Path) -> Result:
+def evaluate(root: Path, base: str, scope_path: Path, baseline: Path | None = None) -> Result:
     target = root / scope_path
     if not target.is_file():
         return Result(
@@ -391,7 +393,11 @@ def evaluate(root: Path, base: str, scope_path: Path) -> Result:
             exit_code_policy="PASS=0, FAIL=1, REVIEW_REQUIRED=0 (or 2 with --strict-review)",
         )
 
-    contract, parse_errors = parse_scope(target.read_text(encoding="utf-8"))
+    try:
+        scope_bytes = target.read_bytes()
+        contract, parse_errors = parse_scope(scope_bytes.decode("utf-8"))
+    except (OSError, UnicodeError) as exc:
+        contract, parse_errors = None, (f"cannot read scope: {exc}",)
     if contract is None:
         return Result(
             status=STATUS_REVIEW,
@@ -403,7 +409,20 @@ def evaluate(root: Path, base: str, scope_path: Path) -> Result:
             exit_code_policy="PASS=0, FAIL=1, REVIEW_REQUIRED=0 (or 2 with --strict-review)",
         )
 
-    changed_files, diff_error = git_changed_files(root, base)
+    comparison = None
+    if baseline is None:
+        changed_files, diff_error = git_changed_files(root, base)
+    else:
+        try:
+            sys.dont_write_bytecode = True
+            from scope_baseline import compare
+            delta, comparison = compare(
+                root, base, scope_path, baseline, hashlib.sha256(scope_bytes).hexdigest(),
+            )
+            changed_files = tuple(ChangedFile(status, path) for status, path in delta)
+            diff_error = None
+        except (OSError, ValueError, TypeError, RecursionError, subprocess.CalledProcessError) as exc:
+            changed_files, diff_error = (), f"unable to compare scope baseline: {exc}"
     if diff_error:
         return Result(
             status=STATUS_REVIEW,
@@ -437,6 +456,16 @@ def evaluate(root: Path, base: str, scope_path: Path) -> Result:
 
     failures: list[str] = []
     reviews: list[str] = []
+    if comparison is not None:
+        if comparison["modified_preexisting"]:
+            reviews.append(
+                "pre-existing edits changed; reconcile ownership: "
+                + ", ".join(comparison["modified_preexisting"])
+            )
+        if contract.renames_allowed is False and any(
+            change.status == "D" for change in governed_changes
+        ) and len(governed_changes) > 1:
+            reviews.append("possible rename in path delta; explicit rename review required")
 
     if (
         contract.max_files_changed is not None
@@ -495,6 +524,7 @@ def evaluate(root: Path, base: str, scope_path: Path) -> Result:
         warnings=tuple(warnings),
         changed_files=governed_changes,
         contract=contract,
+        baseline_comparison=comparison,
         exit_code_policy="PASS=0, FAIL=1, REVIEW_REQUIRED=0 (or 2 with --strict-review)",
     )
 
@@ -512,6 +542,9 @@ def emit_text(result: Result) -> None:
                 print(f"  - {change.status}: {change.old_path} -> {change.path}")
             else:
                 print(f"  - {change.status}: {change.path}")
+    if result.baseline_comparison is not None:
+        for key, paths in result.baseline_comparison.items():
+            print(f"- {key.replace('_', ' ')}: " + (", ".join(paths) or "none"))
     for failure in result.failures:
         print(f"- FAIL: {failure}")
     for review in result.review_required:
@@ -530,6 +563,8 @@ def emit_json(result: Result) -> None:
         "contract": asdict(result.contract) if result.contract is not None else None,
         "exit_code_policy": result.exit_code_policy,
     }
+    if result.baseline_comparison is not None:
+        payload["baseline_comparison"] = result.baseline_comparison
     print(json.dumps(payload, indent=2, sort_keys=True))
 
 
@@ -554,19 +589,49 @@ def build_parser() -> argparse.ArgumentParser:
         action="store_true",
         help="Return exit code 2 for REVIEW_REQUIRED.",
     )
+    baseline = parser.add_mutually_exclusive_group()
+    baseline.add_argument("--capture-baseline", type=Path, help="Capture starting state to a new file outside Git.")
+    baseline.add_argument("--baseline", type=Path, help="Check only changes since a frozen worktree baseline.")
     return parser
 
 
 def main(argv: list[str] | None = None) -> int:
     args = build_parser().parse_args(argv)
-    result = evaluate(args.root.resolve(), args.base, args.scope)
+    root = args.root.resolve()
+    if args.capture_baseline is not None:
+        try:
+            scope_bytes = (root / args.scope).read_bytes()
+            scope, errors = parse_scope(scope_bytes.decode("utf-8"))
+            if scope is None:
+                raise ValueError("invalid scope contract: " + "; ".join(errors))
+            sys.dont_write_bytecode = True
+            from scope_baseline import capture
+            report = capture(
+                root, args.base, args.scope, args.capture_baseline,
+                hashlib.sha256(scope_bytes).hexdigest(),
+            )
+            code = 0
+        except (OSError, ValueError, TypeError, RecursionError, subprocess.CalledProcessError) as exc:
+            report = {"status": STATUS_REVIEW, "reason": str(exc)}
+            code = 2
+        if args.format == "json":
+            print(json.dumps(report, indent=2, sort_keys=True))
+        else:
+            print(f"SCOPE BASELINE: {report['status']}")
+            for key, value in report.items():
+                if key != "status":
+                    print(f"- {key}: {value}")
+        return code
+    result = evaluate(root, args.base, args.scope, args.baseline)
+    if args.baseline is not None:
+        result = replace(result, exit_code_policy="PASS=0, FAIL=1, REVIEW_REQUIRED=2 (baseline mode)")
     if args.format == "json":
         emit_json(result)
     else:
         emit_text(result)
     if result.status == STATUS_FAIL:
         return 1
-    if result.status == STATUS_REVIEW and args.strict_review:
+    if result.status == STATUS_REVIEW and (args.strict_review or args.baseline is not None):
         return 2
     return 0
 

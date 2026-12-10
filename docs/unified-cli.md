@@ -16,7 +16,7 @@ Available commands:
 | --- | --- | --- |
 | `doctor` | `scripts/workflow_doctor.py` | Inspect current workflow state and print the safest next move. |
 | `spec` | `scripts/spec_gate.py` | Check whether `SPEC.md` is concrete enough to serve as an auditable contract. |
-| `scope` | `scripts/scope_gate.py` | Enforce `SCOPE.md` against the live Git diff. |
+| `scope` | `scripts/scope_gate.py` | Enforce `SCOPE.md` against the live Git diff or an optional frozen worktree baseline. |
 | `loop` | `scripts/loop_gate.py` | Check retry limits or explicitly reserve and reconcile an attempt. |
 | `lineage` | `scripts/check_contract_lineage.py` | Check optional contract identity across durable workflow artifacts. |
 | `consistency` | `scripts/check_artifact_consistency.py` | Check durable workflow artifacts for cross-artifact contradictions. |
@@ -90,6 +90,14 @@ Enforce frozen write scope:
 
 ```bash
 python scripts/aes.py scope --base origin/main --strict-review
+```
+
+For a dirty worktree, capture an optional baseline before edits and compare the
+session delta against the frozen scope (see [scope gate](scope-gate.md#optional-dirty-worktree-baseline)):
+
+```bash
+python scripts/aes.py scope --base HEAD --capture-baseline /tmp/task-scope.json
+python scripts/aes.py scope --base HEAD --baseline /tmp/task-scope.json
 ```
 
 Check a repeated repair before another attempt (see [loop governance](loop-governance.md)):
