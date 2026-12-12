@@ -6,6 +6,8 @@
 
 ### Added
 
+- Added opt-in reusable GitHub Action enforcement for scope and verification gates, strict review by default when selected, explicit base validation, and gate results published before blocking CI; default reporting remains unchanged.
+
 - Added an optional installable `aes` console entry point with bundled tooling, no runtime Python dependencies, and clean-wheel install coverage; the existing checkout dispatcher and explicit skill installer remain supported.
 
 - Added optional dirty-worktree scope baselines to distinguish unchanged pre-existing edits from session changes, detect further edits to dirty paths, and fail closed on stale or ambiguous baselines.

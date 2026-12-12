@@ -92,10 +92,12 @@ until then, use the existing immutable commit
     base: ${{ github.event.pull_request.base.sha }}
 ```
 
-The reusable Action is reporting-only: it exposes existing workflow evidence in
-GitHub Step Summary without turning `FAIL` or `REVIEW_REQUIRED` into success and
-without running enforcement gates implicitly. See
-[Reusable GitHub Action](docs/github-action.md).
+The reusable Action is reporting-only by default. To block CI, opt into
+`enforce: both` (or `scope` or `verify`) with an explicit Git base.
+Selected gates block `FAIL` and `REVIEW_REQUIRED` by default, and their
+results remain visible in the Step Summary. Enforcement requires a version
+that supports these inputs; the older reporting-only commit above does not.
+See [Reusable GitHub Action](docs/github-action.md).
 
 ## Starter set
 
