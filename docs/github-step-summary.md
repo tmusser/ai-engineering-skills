@@ -3,7 +3,7 @@
 `render_github_step_summary.py` publishes the current workflow state and PR evidence
 into GitHub Actions' built-in Step Summary surface.
 
-The adapter is reporting-only. It does not post PR comments, request write
+The adapter is reporting-only by default. It does not post PR comments, request write
 permissions, install hooks, change workflow artifacts, or convert a
 `REVIEW_REQUIRED` result into `PASS`.
 
@@ -72,11 +72,17 @@ dirty live workflow state or stale a previously fresh handoff.
 
 ## Reporting is not enforcement
 
-The adapter returns `0` after it successfully publishes a summary even when the
+By default, the adapter returns `0` after it successfully publishes a summary even when the
 workflow doctor or evidence renderer reports `FAIL` or `REVIEW_REQUIRED`.
 
-That is intentional. Summary rendering should not become a second, implicit gate.
-Run the existing deterministic gates separately when CI should block, for example:
+That is intentional. Summary rendering should not become an implicit gate.
+Opt in explicitly with `--enforce scope`, `--enforce verify`, or
+`--enforce both` and an explicit locally available `--base`. By default
+selected gates block `FAIL` and `REVIEW_REQUIRED`; add `--allow-review`
+to block only hard failures. The adapter publishes gate output before returning
+a blocking result. This is the same policy exposed by the reusable Action.
+
+You can also run the existing deterministic gates separately, for example:
 
 ```yaml
 - name: Enforce scope contract
@@ -135,9 +141,10 @@ state it just inspected.
 
 ## Exit behavior
 
-- `0`: the summary was published, regardless of the underlying workflow status;
+- `0`: the summary was published and either enforcement was disabled or all selected gates returned zero;
+- `1`: the summary was published and an explicitly selected gate returned nonzero;
 - `2`: the summary target was unavailable, unsafe, could not be written, or a
-  child tool could not be launched.
+  child tool could not be launched, or enforcement configuration/base was invalid.
 
-Underlying workflow statuses remain visible in the summary and should be enforced
-through their existing commands rather than through this reporting adapter.
+Underlying statuses remain visible in the summary. Enforcement delegates to the
+existing scope and verification commands; it does not gate on the doctor.

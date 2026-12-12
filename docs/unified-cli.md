@@ -27,7 +27,7 @@ Available commands:
 | `capture` | `scripts/capture_evidence.py` | Execute one explicit command and emit schema-v1 evidence. |
 | `import-evidence` | `scripts/import_evidence.py` | Preview or append fresh captured evidence to VERIFY.md. |
 | `evidence` | `scripts/render_pr_evidence.py` | Render workflow artifacts and optional AC-ID evidence coverage into PR-ready Markdown. |
-| `summary` | `scripts/render_github_step_summary.py` | Publish workflow doctor and PR evidence output to GitHub Step Summary. |
+| `summary` | `scripts/render_github_step_summary.py` | Publish workflow evidence, optionally enforce scope and/or verify gates. |
 | `context` | `scripts/context_pack.py` | Generate an integrity-aware context packet. |
 | `eco` | `scripts/eco_budget.py` | Budget selected bytes; optionally require sources, proof anchors, and full Markdown sections. |
 | `manifest` | `scripts/context_manifest.py` | Propose a reviewable SPEC-backed coverage manifest. |

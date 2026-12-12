@@ -186,6 +186,41 @@ class GitHubStepSummaryTests(unittest.TestCase):
             self.assertIn("could not be launched", rendered)
             self.assertIn("published with adapter diagnostics", error.getvalue())
 
+    def test_enforcement_runs_all_selected_gates_even_on_launch_failure(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            summary_path = Path(tmp) / "step-summary.md"
+            root = Path(tmp) / "repo"
+            root.mkdir()
+            children = [
+                self.child("workflow doctor", 0, "WORKFLOW DOCTOR: PASS"),
+                self.child("PR evidence renderer", 0, "## PR Evidence Summary"),
+                self.child("Scope gate", 127, "", "unable to run gate"),
+                self.child("Verification gate", 0, "VERIFY GATE: PASS"),
+            ]
+            sha = "a" * 40
+            with mock.patch.object(SUMMARY, "resolve_enforcement_base", return_value=sha), \
+                    mock.patch.object(SUMMARY, "run_child", side_effect=children) as run_child:
+                status = SUMMARY.main(
+                    ["--root", str(root), "--summary", str(summary_path), "--base", "main",
+                     "--enforce", "both", "--scope", "state/SCOPE.md",
+                     "--spec", "state/SPEC.md", "--verify", "state/VERIFY.md"],
+                    env={},
+                )
+            self.assertEqual(status, 2)
+            self.assertEqual(run_child.call_count, 4)
+            scope_args = run_child.call_args_list[2].args[1]
+            verify_args = run_child.call_args_list[3].args[1]
+            for argv in (scope_args, verify_args):
+                self.assertIn(f"--base={sha}", argv)
+                self.assertIn("--strict-review", argv)
+            self.assertIn("state/SCOPE.md", scope_args)
+            self.assertIn("state/SPEC.md", verify_args)
+            self.assertIn("state/VERIFY.md", verify_args)
+            rendered = summary_path.read_text(encoding="utf-8")
+            self.assertIn("Result: **BLOCKED**", rendered)
+            self.assertIn("unable to run gate", rendered)
+            self.assertIn("VERIFY GATE: PASS", rendered)
+
     def test_appends_without_overwriting_existing_step_summary(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             summary_path = Path(tmp) / "summary.md"

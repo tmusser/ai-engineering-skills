@@ -1,5 +1,5 @@
 name: "AI Engineering Skills Evidence"
-description: "Publish AI Engineering Skills workflow state and PR evidence to GitHub Step Summary."
+description: "Publish AI Engineering Skills evidence and optionally enforce deterministic gates."
 
 inputs:
   base:
@@ -10,6 +10,14 @@ inputs:
     description: "Omit HANDOFF.md continuation details from rendered PR evidence."
     required: false
     default: "false"
+  enforce:
+    description: "Select blocking gates: none, scope, verify, or both."
+    required: false
+    default: "none"
+  strict-review:
+    description: "With enforcement enabled, block REVIEW_REQUIRED as well as FAIL."
+    required: false
+    default: "true"
 
 runs:
   using: "composite"
@@ -19,4 +27,6 @@ runs:
       env:
         AES_BASE: ${{ inputs.base }}
         AES_NO_HANDOFF: ${{ inputs['no-handoff'] }}
+        AES_ENFORCE: ${{ inputs.enforce }}
+        AES_STRICT_REVIEW: ${{ inputs['strict-review'] }}
       run: bash "$GITHUB_ACTION_PATH/scripts/run_github_action.sh"
