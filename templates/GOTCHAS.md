@@ -2,6 +2,8 @@
 
 _Optional durable sharp edges that are easy to miss and likely to recur. Do not create this file for ordinary bugs, temporary failures, or generic reminders._
 
+Optional `- Applies to: src/export/**, tests/test_export.py` enables `aes context --changed`.
+
 ## G1 - _Short name_
 
 - Trigger: _When does this matter?_
