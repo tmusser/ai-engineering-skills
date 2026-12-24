@@ -9,12 +9,15 @@ historical rationale. To replace `D1`, mark it `SUPERSEDED`, append `D2`,
 and set `Supersedes: D1`. Cite existing authority; this ledger does not
 grant decision-making permission or override `SPEC.md`.
 
+The `Applies to` field is optional for changed-path retrieval with `aes context --changed`.
+
 Copy this entry shape **out of the fence** when a durable decision is warranted:
 
 ~~~markdown
 ## D1: Preserve the existing CSV column order
 
 - Status: ACTIVE
+- Applies to: src/export/**, tests/test_export.py
 - Date: 2026-11-14
 - Authority: Accepted SPEC.md compatibility requirement
 - Why: Downstream clients rely on positional column semantics.

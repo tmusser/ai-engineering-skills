@@ -32,12 +32,14 @@ from context_pack_render import exit_code_for, render_packet
 def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     """Parse CLI arguments."""
     parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--changed", action="store_true",
+                        help="Include active decisions and gotchas for local changes against HEAD.")
     parser.add_argument("task", nargs="*", help="Task string to route into a context packet.")
     parser.add_argument(
         "--root",
         type=Path,
-        default=ROOT,
-        help="Repository root to scan (default: repository root containing this script).",
+        default=None,
+        help="Repository root to scan (default: cwd with --changed, otherwise the script repository).",
     )
     parser.add_argument(
         "--budget",
@@ -116,7 +118,16 @@ def print_routes(routes: list[object]) -> None:
 def main(argv: list[str] | None = None) -> int:
     """Command-line entry point."""
     args = parse_args(argv)
-    root = args.root.expanduser().resolve()
+    root = (args.root or (Path.cwd() if args.changed else ROOT)).expanduser().resolve()
+    memory = []
+    if args.changed:
+        from changed_memory import changed_memory
+
+        try:
+            memory = changed_memory(root)
+        except (OSError, ValueError) as exc:
+            print(f"error: {exc}", file=sys.stderr)
+            return 2
 
     routes, routing_warnings, routing_source, route_max_budget = load_routes(root, args.routing)
     if args.list_routes:
@@ -126,6 +137,9 @@ def main(argv: list[str] | None = None) -> int:
         return 0
 
     task_text = " ".join(args.task).strip()
+    if args.changed and not task_text:
+        print("\n".join(memory))
+        return 0
     if not task_text:
         print("error: task string must not be empty unless --list-routes is used", file=sys.stderr)
         return 2
@@ -216,6 +230,8 @@ def main(argv: list[str] | None = None) -> int:
         fatal_errors=path_errors,
     )
     print(packet)
+    if memory:
+        print("\n" + "\n".join(memory))
     if path_errors:
         return STRICT_FAIL_EXIT
     return exit_code_for(status, args.strict)

@@ -263,3 +263,21 @@ The dispatcher does **not**:
 - make a tool safer merely because it is invoked through `aes.py`.
 
 The existing tools remain the sources of truth for their own semantics.
+
+## Retrieve guidance for local changes
+
+Run `aes context --changed` from the project root for a read-only list, or
+`aes context --changed "review exports"` to append it to a normal packet.
+Use `--root PATH` to select another Git root. This mode requires a HEAD commit.
+
+Add an optional field to an active entry in root-level `DECISIONS.md` or
+`GOTCHAS.md`, for example `- Applies to: src/export/**, tests/test_export.py`.
+Use comma-separated, case-sensitive repository paths with forward slashes.
+Only a trailing `/**` matches descendants. Other paths match literally.
+
+The lookup compares the working tree with HEAD, including deletions, both
+sides of renames and non-ignored untracked files. Each match shows the first
+matching path, source line and consequence or safe path. Unscoped entries,
+resolved gotchas, superseded decisions and symlinked ledgers are skipped.
+These advisory lines sit outside the selected-context budget and do not
+validate the ledger or change packet status. Use `aes decisions` for validation.

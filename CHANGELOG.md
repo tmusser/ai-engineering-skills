@@ -6,6 +6,8 @@
 
 ### Added
 
+- Added optional `aes context --changed` to surface active decisions and gotchas scoped to local changes.
+
 - Added opt-in reusable GitHub Action enforcement for scope and verification gates, strict review by default when selected, explicit base validation, and gate results published before blocking CI; default reporting remains unchanged.
 
 - Added an optional installable `aes` console entry point with bundled tooling, no runtime Python dependencies, and clean-wheel install coverage; the existing checkout dispatcher and explicit skill installer remain supported.

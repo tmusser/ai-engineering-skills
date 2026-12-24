@@ -70,7 +70,9 @@ def visible_lines(text: str):
         yield number, line
 
 
-def read_entries(text: str) -> tuple[list[Entry], list[str]]:
+def read_entries(text: str, *, gotchas: bool = False) -> tuple[list[Entry], list[str]]:
+    header = re.compile(r"^## (G[1-9]\d*)\s*[:—-]\s*(\S.*)$") if gotchas else HEADER
+    allowed = {"Status", "Safe path", "Trigger", "Gotcha", "Consequence", "Evidence", "Last verified"} if gotchas else REQUIRED_FIELDS
     entries: list[Entry] = []
     issues: list[str] = []
     current_id: str | None = None
@@ -86,7 +88,7 @@ def read_entries(text: str) -> tuple[list[Entry], list[str]]:
         if line.startswith("## "):
             finish()
             fields = {}
-            match = HEADER.fullmatch(line)
+            match = header.fullmatch(line)
             if match:
                 current_id, current_title = match.group(1), match.group(2).strip()
                 current_line = number
@@ -103,7 +105,7 @@ def read_entries(text: str) -> tuple[list[Entry], list[str]]:
             issues.append(f"{current_id} line {number}: unstructured content (use one-line '- Field: value')")
             continue
         key, value = match.group(1), match.group(2).strip()
-        if key not in REQUIRED_FIELDS:
+        if key not in allowed and key != "Applies to":
             issues.append(f"{current_id} line {number}: unexpected field {key!r}")
         elif key in fields:
             issues.append(f"{current_id} line {number}: duplicate field {key!r}")

@@ -45,6 +45,10 @@ class DecisionLedgerTests(unittest.TestCase):
         self.assertEqual(LEDGER.evaluate("# Decisions\n\nNo durable decisions yet.\n").status,
                          "NOT_APPLICABLE")
 
+    def test_optional_path_scope(self) -> None:
+        result = LEDGER.evaluate(entry(1, extra="- Applies to: src/**\n"))
+        self.assertEqual(result.status, "PASS", result.review_required)
+
     def test_valid_single_decision_passes(self) -> None:
         result = LEDGER.evaluate("# Decisions\n\n" + entry(1))
         self.assertEqual(result.status, "PASS", result.review_required)
