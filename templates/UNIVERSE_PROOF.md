@@ -23,4 +23,7 @@
 - [S0] TBD (bounded grain probe)
 - [S1] TBD (filter probe and dropped rows)
 - [WAIVER:S1] TBD (remove unless the zero-drop filter is intentional)
-- [ANCHOR_CHECK] TBD (canonical reconciliation or absence of a reference)
+- [ANCHOR_CHECK] TBD (give the reconciliation or write "No reference exists" for review)
+
+With `--require-probe-output`, add one bullet per step in this section using
+`- [PROBE:S0] {"rows_out": 100, "distinct_keys_out": 100}` with the actual result.

@@ -35,7 +35,8 @@ counts, parent, and discrepancies before writing the next CTE.
    rows, distinct keys, and conserved sums before and after. Compute match percentage
    from input rows with a match using `EXISTS`. Probe misses with `NOT EXISTS`.
 4. Reconcile the bounded anchor to a canonical table or report at the same grain.
-   Record the delta and explanation or state that no reference exists.
+   Record the delta and explanation. If no reference exists, write
+   `[ANCHOR_CHECK] No reference exists` and flag the result for review.
 5. Run `python scripts/data_model_gate.py --ledger UNIVERSE_PROOF.md --sql model.sql`
    when available. Resolve findings before verification. Give a specific reason for each waiver.
 
@@ -44,6 +45,16 @@ counts, parent, and discrepancies before writing the next CTE.
 Fill `templates/UNIVERSE_PROOF.md` as `UNIVERSE_PROOF.md` or nest its three sections
 under `## Universe & Grain Ledger` in `VERIFY.md`. Explain each rate below 100 in a
 step-tagged bullet such as `- [S2] 20 users lack profiles`. Use paired `n/a` for unavailable measures.
+
+A `1:1` or `N:1` left join must preserve its parent's row and distinct key counts.
+Explain any `1:N_EXPECTED` left join expansion in the step note, including how many
+extra rows the matches produced. Drop and expansion notes need at least two words.
+Record `PASS`, `FAIL`, or `REVIEW_REQUIRED` per step. The gate carries failures and reviews forward.
+
+For a second check on transcription, run with `--require-probe-output`. Paste one
+aggregate JSON result per step in section 3, for example
+`- [PROBE:S2] {"rows_out": 80, "distinct_keys_out": 80}`.
+Use counts only. The gate compares these integers with the ledger and cannot verify their origin.
 
 Use `ANCHOR`, `FILTER`, `LEFT_JOIN`, `INNER_JOIN`, `PRE_AGG_JOIN`, `AGG_GRAIN_CHANGE`,
 or `UNION_ALL`. Declare `1:1`, `N:1`, `1:N_EXPECTED`, `SUBSET`, `AGG`, or `APPEND`.
