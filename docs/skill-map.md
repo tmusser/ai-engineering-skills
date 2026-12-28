@@ -10,6 +10,8 @@ flowchart TD
   B --> C["Plan<br/>thin-plan"]
   C --> D["Constrain<br/>scope-freeze"]
   D --> E["Build<br/>build-one"]
+  E -. "SQL grain and set checks during build" .-> U["prove-universe"]
+  U --> F
   E --> F["Verify<br/>test-mini<br/>verify-contract"]
   F --> H["Handoff<br/>handoff"]
   F -. "human ownership transfer" .-> T["Learn conditionally<br/>teach-back"]

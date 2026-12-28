@@ -14,7 +14,7 @@ resumable through lightweight workflow gates.
 One human sets direction and boundaries; one agent executes inside them.
 
 [Quickstart](#try-it-in-60-seconds) · [Documentation](docs/README.md) ·
-[Examples](#workflow-recipes) · [Evidence](#evidence) ·
+[SQL proof](#prove-the-population-as-you-build-sql) · [Examples](#workflow-recipes) · [Evidence](#evidence) ·
 [Contributing](CONTRIBUTING.md)
 
 ## Start here
@@ -31,6 +31,49 @@ mini-spec -> scope-freeze -> build-one -> verify-contract -> handoff
 
 That loop helps agents stop wandering, prove what changed, and leave enough state
 for the next session to continue safely.
+
+## Prove the population as you build SQL
+
+> [!IMPORTANT]
+> **Each SQL step needs evidence before the agent writes the next one.**
+> For multi-step queries, dbt models, cohorts, and feature sets, run
+> [`prove-universe`](skills/prove-universe/SKILL.md) inside `build-one`.
+> Waiting until `verify-contract` can hide the first step that went wrong.
+
+Suppose a report needs one row per eligible customer. A final count of 10,000
+looks right. But two errors can cancel out.
+
+| Step | Rows | Distinct customers | What happened |
+| --- | ---: | ---: | --- |
+| Eligible customers | 10,000 | 10,000 | One row per customer |
+| Left join to addresses | 10,200 | 10,000 | 200 customers each have a second address |
+| Filter on address country | 10,000 | 9,800 | 200 other customers without an address disappear |
+
+The report now counts 200 customers twice and leaves 200 out. With stepwise
+proof, the agent stops at the join and resolves which address belongs to each
+customer before adding the filter.
+
+1. Define what one row represents (the **grain**) and who belongs in the
+   population (the **universe**). Bound the scan and check the starting keys
+   for duplicates and nulls.
+2. Run one read-only probe per filter or join. Record actual counts, unmatched
+   keys, and any totals that must stay constant in the
+   [universe ledger](templates/UNIVERSE_PROOF.md) before writing the next CTE.
+   If the agent cannot run a probe, it stops and reports what's missing.
+3. Reconcile the starting population with a trusted report or document that
+   none exists. After the build, use the [Data Trust Pass](docs/recipes.md#data-trust-pass)
+   to check whether the metrics support the claims.
+
+Add `prove-universe` to the quickstart's `--only` list for SQL work. From the
+repo root, check the completed ledger and SQL with the standalone gate.
+
+```bash
+python scripts/data_model_gate.py --ledger UNIVERSE_PROOF.md --sql model.sql
+```
+
+The gate checks recorded counts and flags suspicious SQL. It cannot query your
+warehouse or confirm that the counts came from production. Run it separately
+from `aes verify`.
 
 ## Try it in 60 seconds
 

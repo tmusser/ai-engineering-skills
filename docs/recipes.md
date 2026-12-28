@@ -406,8 +406,10 @@ flowchart TD
 
 Check fixture data, row counts, null checks, metric deltas, and screenshot or smoke verification.
 
-For metrics, experiments, campaign lift, notebooks, or decision-impacting summaries,
-start with [Data Trust Pass](#data-trust-pass).
+During `build-one`, use [prove-universe](../skills/prove-universe/SKILL.md) for SQL models
+and cohorts. Record grain, filter losses, and join conservation in
+[UNIVERSE_PROOF.md](../templates/UNIVERSE_PROOF.md) before adding each subsequent CTE.
+After the build, use the [Data Trust Pass](#data-trust-pass) to audit metrics and claims.
 
 ## Data Trust Pass
 
