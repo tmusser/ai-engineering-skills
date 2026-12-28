@@ -18,8 +18,22 @@ Two pre-existing bytecode files were present during verification and excluded fr
   200 duplicated customers can hide 200 missing customers. It explains adoption, the standalone
   command, and the separate post-build Data Trust Pass.
 - Existing assertions, gate logic, installer behavior, and audit schemas are unchanged.
-- SQL scanning assumes simple unquoted aliases and cannot resolve nested scopes.
+- SQL scanning separates parenthesized queries and assumes simple unquoted aliases.
   No production data was queried.
+
+## Additional regression checks
+
+All six cases reproduced before the fix. Seven assertions failed because the status
+case covers both failure and review. The optional probe-output test also failed
+before implementation.
+
+- A row-preserving left join must keep the parent's distinct count. The parent can have repeated keys.
+- An expanding one-to-many left join needs a step explanation. A one-word drop note fails.
+- Recorded failures and reviews propagate to the gate.
+- An unguarded subquery alias in WHERE and an explicit lack of a reference trigger review.
+- `--require-probe-output` checks pasted aggregate counts for every step. This checks
+  transcription only. A two-word minimum cannot establish the quality of a reason,
+  and absence of a reference is recognized by common phrases.
 
 ## Test review
 
@@ -30,7 +44,7 @@ a duplication ratio above one. The original orphan and combined waiver assertion
 
 CI uses standard-library discovery without installing pytest. The original pytest
 import broke discovery. The tests now use `unittest.TestCase`, temporary directories,
-and 18 subtests for the 14 rejection and four independent waiver cases. Both
+and subtests for rejection, waiver, status, and probe cases. Both
 runners execute the same assertions. No workflow or dependency changes were needed.
 
 ## Environment
@@ -62,8 +76,8 @@ describe the observed rejection. All other acceptance commands must exit 0.
 
 ```text
 $ python -m pytest -q tests/test_data_model_gate.py
-.......                                                [100%]
-7 passed, 18 subtests passed in 2.24s
+...............                                    [100%]
+15 passed, 22 subtests passed in 4.02s
 Exit 0
 ```
 
@@ -159,7 +173,22 @@ $ git diff --check 62deaed
 Exit 0
 ```
 
-### CI discovery without pytest
+### Standard-library discovery
+
+```text
+$ python -S -m unittest discover tests -p test_data_model_gate.py
+Ran 15 tests in 3.582s
+
+OK
+Exit 0
+$ python -m unittest discover tests
+Ran 489 tests in 114.007s
+
+OK
+Exit 0
+```
+
+### Earlier CI discovery without pytest
 
 Local Python 3.12.4, with the environment settings above. The Step Summary
 diagnostic also appears during a successful run of the launch-failure test.
@@ -180,7 +209,7 @@ $ deactivate
 
 ```text
 $ python -m pytest -q --tb=short
-483 passed, 244 subtests passed in 104.67s (0:01:44)
+491 passed, 248 subtests passed in 115.41s (0:01:55)
 Exit 0
 ```
 
@@ -196,8 +225,8 @@ Exit 0
       "exit_code": 0,
       "evidence_source": "command",
       "status": "PASS",
-      "evidence": "7 passed, 18 subtests passed in 2.24s",
-      "recorded_at": "2026-12-28T18:30:35.155424+00:00"
+      "evidence": "15 passed, 22 subtests passed in 4.02s",
+      "recorded_at": "2026-12-28T18:48:56.824943+00:00"
     },
     {
       "check": "Empty template",
@@ -286,8 +315,8 @@ Exit 0
       "exit_code": 0,
       "evidence_source": "command",
       "status": "PASS",
-      "evidence": "483 passed, 244 subtests passed in 104.67s (0:01:44)",
-      "recorded_at": "2026-12-28T18:30:35.155424+00:00"
+      "evidence": "491 passed, 248 subtests passed in 115.41s (0:01:55)",
+      "recorded_at": "2026-12-28T18:48:56.824943+00:00"
     },
     {
       "check": "CI discovery without pytest",
@@ -297,6 +326,24 @@ Exit 0
       "status": "PASS",
       "evidence": "Ran 481 tests in 98.579s OK",
       "recorded_at": "2026-12-28T18:30:35.155424+00:00"
+    },
+    {
+      "check": "Standard-library focused tests",
+      "command": "python -S -m unittest discover tests -p test_data_model_gate.py",
+      "exit_code": 0,
+      "evidence_source": "command",
+      "status": "PASS",
+      "evidence": "Ran 15 tests in 3.582s OK",
+      "recorded_at": "2026-12-28T18:48:56.824943+00:00"
+    },
+    {
+      "check": "Standard-library discovery",
+      "command": "python -m unittest discover tests",
+      "exit_code": 0,
+      "evidence_source": "command",
+      "status": "PASS",
+      "evidence": "Ran 489 tests in 114.007s OK",
+      "recorded_at": "2026-12-28T18:48:56.824943+00:00"
     }
   ]
 }
@@ -309,7 +356,7 @@ $ python scripts/verify_gate.py --base 62deaed5c54a8dbfc83c8caf1d31843c48d5eafe
 VERIFY GATE: REVIEW_REQUIRED
 Spec: PASS - compatibility seams and invalid-if constraints detected.
 Verify: REVIEW_REQUIRED - verify gate status REVIEW_REQUIRED.
-Structured-evidence: PASS - 12 structured verification check(s) validated.
+Structured-evidence: PASS - 14 structured verification check(s) validated.
 Diff: REVIEW_REQUIRED - test file(s) touched: tests/test_data_model_gate.py
 Changed files:
 - M README.md
@@ -337,7 +384,7 @@ $ python scripts/verify_gate.py --base 62deaed5c54a8dbfc83c8caf1d31843c48d5eafe 
 VERIFY GATE: REVIEW_REQUIRED
 Spec: PASS - compatibility seams and invalid-if constraints detected.
 Verify: REVIEW_REQUIRED - verify gate status REVIEW_REQUIRED.
-Structured-evidence: PASS - 12 structured verification check(s) validated.
+Structured-evidence: PASS - 14 structured verification check(s) validated.
 Diff: REVIEW_REQUIRED - test file(s) touched: tests/test_data_model_gate.py
 Changed files:
 - M README.md

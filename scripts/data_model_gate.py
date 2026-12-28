@@ -120,6 +120,22 @@ def grain_contract(lines, notes, findings):
     return raw, policy
 
 
+def explained(note):
+    return len(re.findall(r"\b\w+\b", note)) >= 2
+
+
+def probe_matches(row, output):
+    """Compare pasted aggregate counts only. This cannot establish provenance."""
+    try:
+        values = json.loads(output)
+    except ValueError:
+        return False
+    return isinstance(values, dict) and all(
+        type(values.get(key)) is int and values[key] == count(row[key])
+        for key in ("rows_out", "distinct_keys_out")
+    )
+
+
 def check_step(row, outputs, grain, notes, minimum, epsilon):
     sid, parent = row["step_id"], row["parent_step"]
     op, card = row["op_type"], row["declared_cardinality"]
@@ -127,13 +143,23 @@ def check_step(row, outputs, grain, notes, minimum, epsilon):
         raise ValueError(f"Invalid or duplicate step, operation or cardinality at {sid}")
     before, after, keys = (count(row[key]) for key in ("rows_in", "rows_out", "distinct_keys_out"))
     raw, policy = grain
-    if parent != "-" and outputs.get(parent) != before:
+    status = row["status"].upper()
+    if status in {"FAIL", "REVIEW_REQUIRED"}:
+        yield Finding("STEP_STATUS", status, sid, f"Ledger reports {status}")
+    parent_rows, parent_keys = outputs.get(parent, (None, None))
+    if parent != "-" and parent_rows != before:
         yield Finding("CONTINUITY", "FAIL", sid, f"Expected earlier parent {parent} with {before} rows")
-    outputs[sid] = after
+    outputs[sid] = after, keys
     if keys > after or (op == "ANCHOR" and card == "1:1" and (raw != after or after != keys)):
         yield Finding("KEYS", "FAIL", sid, "Distinct key count inconsistent with output or anchor")
-    if op == "LEFT_JOIN" and card in {"1:1", "N:1"} and before != after:
-        yield Finding("LEFT_ROWS", "FAIL", sid, f"Left join changed rows from {before} to {after}")
+    has_reason = explained(notes.get(sid, ""))
+    if op == "LEFT_JOIN" and card in {"1:1", "N:1"}:
+        if before != after:
+            yield Finding("LEFT_ROWS", "FAIL", sid, f"Left join changed rows from {before} to {after}")
+        if keys != parent_keys:
+            yield Finding("LEFT_KEYS", "FAIL", sid, "Left join must preserve its parent's distinct keys")
+    if op == "LEFT_JOIN" and card == "1:N_EXPECTED" and after > before and not has_reason:
+        yield Finding("FANOUT", "FAIL", sid, f"Explain the {after - before} extra rows in [{sid}]")
     subset = op in {"FILTER", "INNER_JOIN"} and card in {"SUBSET", "1:1", "N:1"}
     if op == "AGG_GRAIN_CHANGE" and policy == "no":
         yield Finding("GRAIN_CHANGE", "FAIL", sid, "Aggregation forbidden by grain contract")
@@ -149,7 +175,7 @@ def check_step(row, outputs, grain, notes, minimum, epsilon):
     pct = number(rate)
     if not 0 <= pct <= 100:
         raise ValueError("Expected percentage between 0 and 100")
-    if pct < 100 and op in JOINS | {"FILTER", "INNER_JOIN"} and sid not in notes:
+    if pct < 100 and op in JOINS | {"FILTER", "INNER_JOIN"} and not has_reason:
         yield Finding("ORPHAN", "FAIL", sid, f"Explain unmatched or dropped rows in [{sid}]")
     if f"WAIVER:{sid}" not in notes:
         if op in JOINS and pct < minimum:
@@ -158,44 +184,74 @@ def check_step(row, outputs, grain, notes, minimum, epsilon):
             yield Finding("ZERO_DROP", "REVIEW_REQUIRED", sid, "Filter removed no rows")
 
 
+def sql_blocks(sql):
+    """Separate nested queries while retaining ordinary predicate parentheses."""
+    stack = [[]]
+    for token in re.split(r"(\(|\))", sql):
+        if token == "(":
+            stack.append([])
+        elif token == ")" and len(stack) > 1:
+            body = "".join(stack.pop())
+            if re.match(r"\s*(?:select|with)\b", body):
+                yield body
+                stack[-1].append(" subquery ")
+            else:
+                stack[-1].extend(("(", body, ")"))
+        else:
+            stack[-1].append(token)
+    yield "".join("".join(part) for part in stack)
+
+
 def scan_sql(sql, notes):
-    """Scan simple SELECT blocks with unquoted table aliases, without resolving SQL scopes."""
+    """Scan SELECT blocks with unquoted table aliases."""
     clean = re.sub(r"--[^\n]*|/\*.*?\*/|'(?:''|[^'])*'", " ", sql, flags=re.S).lower()
     if "WAIVER:DISTINCT" not in notes and re.search(r"\bselect\s+distinct\b", clean):
         yield Finding("DISTINCT", "REVIEW_REQUIRED", None, "Check SELECT DISTINCT for masked fan-out")
     if "WAIVER:LEFT_WHERE" in notes:
         return
     join = r"\bleft\s+(?:outer\s+)?join\s+[\w.]+\s+(?:as\s+)?(\w+)\b"
-    for query in re.split(r";|\bselect\b", clean):
-        parts = re.split(r"\bwhere\b", query, maxsplit=1)
-        if len(parts) != 2:
-            continue
-        clause = re.split(r"\b(?:group\s+by|order\s+by|having|limit|qualify|union)\b", parts[1])[0]
-        for alias in re.findall(join, parts[0]):
-            ref = rf"\b{re.escape(alias)}\s*\.\s*\w+\b(?!\s+is\s+(?:not\s+)?null\b)"
-            if re.search(ref, clause):
-                yield Finding(
-                    "LEFT_WHERE", "REVIEW_REQUIRED", None, f"Check WHERE on left join alias {alias}"
-                )
+    for block in sql_blocks(clean):
+        for query in re.split(r";|\bselect\b", block):
+            parts = re.split(r"\bwhere\b", query, maxsplit=1)
+            if len(parts) != 2:
+                continue
+            clause = re.split(r"\b(?:group\s+by|order\s+by|having|limit|qualify|union)\b", parts[1])[0]
+            for alias in re.findall(join, parts[0]):
+                ref = rf"\b{re.escape(alias)}\s*\.\s*\w+\b(?!\s+is\s+(?:not\s+)?null\b)"
+                if re.search(ref, clause):
+                    yield Finding(
+                        "LEFT_WHERE", "REVIEW_REQUIRED", None, f"Check WHERE on left join alias {alias}"
+                    )
 
 
-def validate(text, sql="", minimum=5.0, epsilon=1e-6):
+def validate(text, sql="", minimum=5.0, epsilon=1e-6, require_probe_output=False):
     findings = []
     sid = None
     try:
         contract, ledger, bullets = sections(text)
         notes = {
-            m[1]
+            m[1]: m[2]
             for line in bullets
             if (m := re.fullmatch(r"- +\[([^\]]+)\] +(.+)", line)) and not PLACEHOLDER.search(m[2])
         }
         grain = grain_contract(contract, notes, findings)
         if "ANCHOR_CHECK" not in notes:
             findings.append(Finding("ANCHOR_CHECK", "FAIL", None, "Missing canonical anchor note"))
+        elif re.search(
+            r"\b(?:no|without)\s+(?:(?:external|canonical|independent|trusted|reference)\s+)*"
+            r"(?:reference|report|table|source|baseline|benchmark)\b|"
+            r"^(?:none|n/a|unavailable)\b|"
+            r"\b(?:reference|report|table|source|baseline|benchmark)\s+"
+            r"(?:(?:is|was)\s+)?(?:unavailable|missing|not available|does not exist)\b",
+            notes["ANCHOR_CHECK"], re.I,
+        ):
+            findings.append(Finding("NO_REFERENCE", "REVIEW_REQUIRED", None, "No canonical comparison"))
         outputs = {}
         anchored = False
         for row in parse_table(ledger):
             sid = row["step_id"]
+            if require_probe_output and not probe_matches(row, notes.get(f"PROBE:{sid}", "")):
+                findings.append(Finding("PROBE_OUTPUT", "FAIL", sid, f"Missing or inconsistent [PROBE:{sid}]"))
             anchored |= row["op_type"] == "ANCHOR"
             findings.extend(check_step(row, outputs, grain, notes, minimum, epsilon))
         if not anchored:
@@ -232,6 +288,11 @@ def main(argv=None):
     parser.add_argument("--sql", type=Path)
     parser.add_argument("--min-left-join-match-pct", type=number, default=5.0)
     parser.add_argument("--epsilon", type=number, default=1e-6)
+    parser.add_argument(
+        "--require-probe-output",
+        action="store_true",
+        help="Require a [PROBE:step_id] JSON result matching rows_out and distinct_keys_out",
+    )
     parser.add_argument("--strict-review", action="store_true")
     parser.add_argument("--format", choices=("text", "json"), default="text")
     args = parser.parse_args(argv)
@@ -240,7 +301,9 @@ def main(argv=None):
     try:
         ledger = args.ledger.read_text(encoding="utf-8")
         sql = args.sql.read_text(encoding="utf-8") if args.sql else ""
-        findings = validate(ledger, sql, args.min_left_join_match_pct, args.epsilon)
+        findings = validate(
+            ledger, sql, args.min_left_join_match_pct, args.epsilon, args.require_probe_output
+        )
     except (OSError, UnicodeError) as error:
         findings = [Finding("INPUT", "FAIL", None, str(error))]
     result = report(findings)

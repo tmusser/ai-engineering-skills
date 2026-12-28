@@ -130,3 +130,56 @@ class DataModelGateTests(unittest.TestCase):
         waived = ledger + "- [WAIVER:S0] One anonymous user\n"
         self.assertFalse(self.gate(waived))
         self.assertIn("GRAIN", self.gate(waived.replace("Ratio: 1", "Ratio: 1.1"), status="FAIL"))
+
+    def test_left_join_loses_keys_at_constant_row_count(self):
+        ledger = VALID.replace("S2 | S1", "S2 | S0").replace("80 | 80 | 80 | 75", "100 | 100 | 90 | 75")
+        self.assertEqual(self.gate(ledger, status="FAIL"), {"LEFT_KEYS"})
+
+    def test_expected_fanout_needs_a_reason(self):
+        ledger = VALID.replace("S2 | S1", "S2 | S0").replace(
+            "N:1 | 80 | 80 | 80 | 75", "1:N_EXPECTED | 100 | 140 | 100 | 100"
+        ).replace("- [S2] Missing profiles\n", "")
+        self.assertEqual(self.gate(ledger, status="FAIL"), {"FANOUT"})
+        self.assertFalse(self.gate(ledger + "- [S2] 40 users have two addresses each\n"))
+
+    def test_filter_needs_explanation(self):
+        ledger = VALID.replace("80", "60").replace("Inactive users excluded", "expected")
+        self.assertEqual(self.gate(ledger, status="FAIL"), {"ORPHAN"})
+
+    def test_step_status_propagates(self):
+        for status in ("FAIL", "REVIEW_REQUIRED"):
+            with self.subTest(status=status):
+                ledger = VALID.replace("| PASS |", f"| {status} |", 1)
+                self.assertEqual(self.gate(ledger, status=status), {"STEP_STATUS"})
+
+    def test_left_join_subquery(self):
+        sql = """SELECT u.id FROM users u LEFT JOIN
+        (SELECT id, max(score) AS score FROM scores WHERE score > 0 GROUP BY id) AS p
+        ON u.id = p.id WHERE p.score > 5"""
+        self.assertEqual(self.gate(sql=sql, status="REVIEW_REQUIRED"), {"LEFT_WHERE"})
+        self.assertFalse(self.gate(sql=sql.replace("> 5", "IS NULL")))
+        self.assertFalse(self.gate(sql=sql.replace("p.score > 5", "u.id > 5")))
+
+    def test_no_anchor_reference_needs_review(self):
+        ledger = VALID.replace("January register agrees", "No reference exists")
+        for flags in ([], ["--strict-review"]):
+            self.assertEqual(self.gate(ledger, *flags, status="REVIEW_REQUIRED"), {"NO_REFERENCE"})
+
+    def test_require_probe_output(self):
+        flag = "--require-probe-output"
+        self.assertEqual(self.gate(VALID, flag, status="FAIL"), {"PROBE_OUTPUT"})
+        ledger = VALID
+        for step, rows in enumerate([100, 80, 80, 50]):
+            output = json.dumps({"rows_out": rows, "distinct_keys_out": rows})
+            ledger += f"- [PROBE:S{step}] {output}\n"
+        self.assertFalse(self.gate(ledger, flag))
+        for bad in ('{"rows_out": 49, "distinct_keys_out": 50}', "invalid"):
+            with self.subTest(bad=bad):
+                changed = ledger.replace(output, bad)
+                self.assertEqual(self.gate(changed, flag, status="FAIL"), {"PROBE_OUTPUT"})
+
+    def test_left_join_preserves_parent_keys_after_fanout(self):
+        ledger = VALID.replace("N:1 | 80 | 80 | 80 | 75", "1:N_EXPECTED | 80 | 90 | 80 | 100")
+        ledger = ledger.replace("Missing profiles", "Ten users have two profiles")
+        child = "| S4 | S2 | rates | LEFT_JOIN | N:1 | 90 | 90 | 80 | 100 | n/a | n/a | PASS |"
+        self.assertFalse(self.gate(ledger.replace("## 3.", child + "\n\n## 3.")))
