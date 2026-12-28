@@ -28,6 +28,11 @@ Four independent strict-review cases each waive one finding and assert the other
 The anchor test rejects an unrelated waiver, accepts S0 for null keys, and still rejects
 a duplication ratio above one. The original orphan and combined waiver assertions remain.
 
+CI uses standard-library discovery without installing pytest. The original pytest
+import broke discovery. The tests now use `unittest.TestCase`, temporary directories,
+and 18 subtests for the 14 rejection and four independent waiver cases. Both
+runners execute the same assertions. No workflow or dependency changes were needed.
+
 ## Environment
 
 The original base passed 308 tests and 69 subtests. After updating to upstream,
@@ -57,8 +62,8 @@ describe the observed rejection. All other acceptance commands must exit 0.
 
 ```text
 $ python -m pytest -q tests/test_data_model_gate.py
-.......................                                                  [100%]
-23 passed in 2.19s
+.......                                                [100%]
+7 passed, 18 subtests passed in 2.24s
 Exit 0
 ```
 
@@ -154,11 +159,28 @@ $ git diff --check 62deaed
 Exit 0
 ```
 
+### CI discovery without pytest
+
+Local Python 3.12.4, with the environment settings above. The Step Summary
+diagnostic also appears during a successful run of the launch-failure test.
+
+```text
+$ python -m venv --without-pip "$PROOFS/clean"
+$ source "$PROOFS/clean/bin/activate"
+$ python -c 'import importlib.util; assert importlib.util.find_spec("pytest") is None'
+$ python -m unittest discover tests
+Ran 481 tests in 98.579s
+
+OK
+Exit 0
+$ deactivate
+```
+
 ### Full suite summary
 
 ```text
 $ python -m pytest -q --tb=short
-499 passed, 226 subtests passed in 127.92s (0:02:07)
+483 passed, 244 subtests passed in 104.67s (0:01:44)
 Exit 0
 ```
 
@@ -174,8 +196,8 @@ Exit 0
       "exit_code": 0,
       "evidence_source": "command",
       "status": "PASS",
-      "evidence": "23 passed in 2.19s",
-      "recorded_at": "2026-12-28T18:23:03.199921+00:00"
+      "evidence": "7 passed, 18 subtests passed in 2.24s",
+      "recorded_at": "2026-12-28T18:30:35.155424+00:00"
     },
     {
       "check": "Empty template",
@@ -264,8 +286,17 @@ Exit 0
       "exit_code": 0,
       "evidence_source": "command",
       "status": "PASS",
-      "evidence": "499 passed, 226 subtests passed in 127.92s (0:02:07)",
-      "recorded_at": "2026-12-28T18:23:43.417830+00:00"
+      "evidence": "483 passed, 244 subtests passed in 104.67s (0:01:44)",
+      "recorded_at": "2026-12-28T18:30:35.155424+00:00"
+    },
+    {
+      "check": "CI discovery without pytest",
+      "command": "python -m unittest discover tests",
+      "exit_code": 0,
+      "evidence_source": "command",
+      "status": "PASS",
+      "evidence": "Ran 481 tests in 98.579s OK",
+      "recorded_at": "2026-12-28T18:30:35.155424+00:00"
     }
   ]
 }
@@ -278,7 +309,7 @@ $ python scripts/verify_gate.py --base 62deaed5c54a8dbfc83c8caf1d31843c48d5eafe
 VERIFY GATE: REVIEW_REQUIRED
 Spec: PASS - compatibility seams and invalid-if constraints detected.
 Verify: REVIEW_REQUIRED - verify gate status REVIEW_REQUIRED.
-Structured-evidence: PASS - 11 structured verification check(s) validated.
+Structured-evidence: PASS - 12 structured verification check(s) validated.
 Diff: REVIEW_REQUIRED - test file(s) touched: tests/test_data_model_gate.py
 Changed files:
 - M README.md
@@ -306,7 +337,7 @@ $ python scripts/verify_gate.py --base 62deaed5c54a8dbfc83c8caf1d31843c48d5eafe 
 VERIFY GATE: REVIEW_REQUIRED
 Spec: PASS - compatibility seams and invalid-if constraints detected.
 Verify: REVIEW_REQUIRED - verify gate status REVIEW_REQUIRED.
-Structured-evidence: PASS - 11 structured verification check(s) validated.
+Structured-evidence: PASS - 12 structured verification check(s) validated.
 Diff: REVIEW_REQUIRED - test file(s) touched: tests/test_data_model_gate.py
 Changed files:
 - M README.md
